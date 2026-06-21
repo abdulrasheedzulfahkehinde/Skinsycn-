@@ -3,20 +3,44 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: SkinSync API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User profile operations
+  - name: payment
+    description: Paystack payment operations
+  - name: assessment
+    description: Skin assessment operations
+  - name: chatbot
+    description: AI chatbot operations
+  - name: challenges
+    description: Skincare challenge content
+  - name: user-challenges
+    description: User challenge progress
+  - name: products
+    description: Lola Natural Skincare products
+  - name: reviews
+    description: Product reviews
+  - name: orders
+    description: In-app orders
+  - name: store-locations
+    description: Lola store locations
+  - name: admin
+    description: Admin CMS operations
+  - name: dashboard
+    description: Dashboard summary data
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +48,684 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Users ──────────────────────────────────────────────────────────────────
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: User not found
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  # ── Payment ────────────────────────────────────────────────────────────────
+  /payment/initiate:
+    post:
+      operationId: initiatePayment
+      tags: [payment]
+      summary: Initiate Paystack payment for ₦500 activation fee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentInitiateInput"
+      responses:
+        "200":
+          description: Payment initiation data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentInitiateResult"
+
+  /payment/webhook:
+    post:
+      operationId: paystackWebhook
+      tags: [payment]
+      summary: Paystack webhook receiver
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAck"
+
+  /payment/status:
+    get:
+      operationId: getPaymentStatus
+      tags: [payment]
+      summary: Get current user payment status
+      responses:
+        "200":
+          description: Payment status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentStatus"
+
+  # ── Assessment ─────────────────────────────────────────────────────────────
+  /assessments:
+    post:
+      operationId: createAssessment
+      tags: [assessment]
+      summary: Create a text-based skin assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessmentInput"
+      responses:
+        "201":
+          description: Created assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+
+  /assessments/latest:
+    get:
+      operationId: getLatestAssessment
+      tags: [assessment]
+      summary: Get the latest assessment for the current user
+      responses:
+        "200":
+          description: Latest assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+        "404":
+          description: No assessment found
+
+  /assessments/photo:
+    post:
+      operationId: createPhotoAssessment
+      tags: [assessment]
+      summary: Create a photo-based skin assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoAssessmentInput"
+      responses:
+        "201":
+          description: Created photo assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+
+  # ── Chatbot ────────────────────────────────────────────────────────────────
+  /chatbot/message:
+    post:
+      operationId: sendChatbotMessage
+      tags: [chatbot]
+      summary: Send a message to the AI skincare chatbot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+      responses:
+        "200":
+          description: Chatbot response with skin analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatbotResponse"
+
+  /chatbot/history:
+    get:
+      operationId: getChatHistory
+      tags: [chatbot]
+      summary: Get current user chat history
+      responses:
+        "200":
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+
+  # ── Challenges ─────────────────────────────────────────────────────────────
+  /challenges:
+    get:
+      operationId: listChallenges
+      tags: [challenges]
+      summary: List all available challenge tracks
+      responses:
+        "200":
+          description: List of challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Challenge"
+
+  /challenges/{challengeId}:
+    get:
+      operationId: getChallenge
+      tags: [challenges]
+      summary: Get challenge details
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Challenge"
+
+  /challenges/{challengeId}/days/{dayNumber}:
+    get:
+      operationId: getChallengeDay
+      tags: [challenges]
+      summary: Get content for a specific challenge day
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: dayNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Day content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeDay"
+
+  # ── User Challenges ────────────────────────────────────────────────────────
+  /user-challenges/active:
+    get:
+      operationId: getActiveUserChallenge
+      tags: [user-challenges]
+      summary: Get the current user's active challenge
+      responses:
+        "200":
+          description: Active user challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserChallenge"
+        "404":
+          description: No active challenge
+
+  /user-challenges:
+    post:
+      operationId: startUserChallenge
+      tags: [user-challenges]
+      summary: Start a new challenge for the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserChallengeInput"
+      responses:
+        "201":
+          description: Started user challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserChallenge"
+
+  /user-challenges/{userChallengeId}/days/{dayNumber}/complete:
+    post:
+      operationId: completeChallengeDay
+      tags: [user-challenges]
+      summary: Mark morning/evening routines as complete for a day
+      parameters:
+        - name: userChallengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: dayNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DayCompletionInput"
+      responses:
+        "200":
+          description: Updated day progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayProgress"
+
+  /user-challenges/{userChallengeId}/progress:
+    get:
+      operationId: getUserChallengeProgress
+      tags: [user-challenges]
+      summary: Get full progress for a user challenge
+      parameters:
+        - name: userChallengeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Challenge progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeProgress"
+
+  # ── Products ───────────────────────────────────────────────────────────────
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all Lola Natural Skincare products
+      parameters:
+        - name: skinCondition
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by skin condition tag
+        - name: inStock
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /products/{productId}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a single product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+
+  # ── Reviews ────────────────────────────────────────────────────────────────
+  /products/{productId}/reviews:
+    get:
+      operationId: listProductReviews
+      tags: [reviews]
+      summary: List reviews for a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reviews list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+    post:
+      operationId: createProductReview
+      tags: [reviews]
+      summary: Submit a review for a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "201":
+          description: Created review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+  # ── Orders ─────────────────────────────────────────────────────────────────
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List the current user's orders
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Place a new in-app order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  # ── Store Locations ────────────────────────────────────────────────────────
+  /store-locations:
+    get:
+      operationId: listStoreLocations
+      tags: [store-locations]
+      summary: List all Lola store locations
+      responses:
+        "200":
+          description: Store locations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StoreLocation"
+
+  # ── Dashboard Summary ──────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary for the current user
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  # ── Admin ──────────────────────────────────────────────────────────────────
+  /admin/products:
+    get:
+      operationId: adminListProducts
+      tags: [admin]
+      summary: Admin - list all products with inventory
+      responses:
+        "200":
+          description: Products list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: adminCreateProduct
+      tags: [admin]
+      summary: Admin - create a new product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /admin/products/{productId}:
+    patch:
+      operationId: adminUpdateProduct
+      tags: [admin]
+      summary: Admin - update a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: adminDeleteProduct
+      tags: [admin]
+      summary: Admin - delete a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: Admin - list all users with payment status
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+
+  /admin/orders:
+    get:
+      operationId: adminListOrders
+      tags: [admin]
+      summary: Admin - list all orders
+      responses:
+        "200":
+          description: All orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /admin/orders/{orderId}:
+    patch:
+      operationId: adminUpdateOrder
+      tags: [admin]
+      summary: Admin - update order status
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /admin/challenges:
+    get:
+      operationId: adminListChallenges
+      tags: [admin]
+      summary: Admin - list all challenges
+      responses:
+        "200":
+          description: Challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Challenge"
+    post:
+      operationId: adminCreateChallenge
+      tags: [admin]
+      summary: Admin - create a challenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengeInput"
+      responses:
+        "201":
+          description: Created challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Challenge"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Admin - get platform statistics
+      responses:
+        "200":
+          description: Platform stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [assessment]
+      summary: Request a presigned URL for skin photo upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlInput"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +736,678 @@ components:
       required:
         - status
 
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        paymentStatus:
+          type: string
+          enum: [unpaid, paid]
+        skinType:
+          type: ["string", "null"]
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - clerkId
+        - email
+        - paymentStatus
+        - isAdmin
+        - createdAt
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        skinType:
+          type: string
+
+    PaymentInitiateInput:
+      type: object
+      properties:
+        email:
+          type: string
+      required:
+        - email
+
+    PaymentInitiateResult:
+      type: object
+      properties:
+        authorizationUrl:
+          type: string
+        accessCode:
+          type: string
+        reference:
+          type: string
+      required:
+        - authorizationUrl
+        - accessCode
+        - reference
+
+    PaymentStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [unpaid, paid]
+        paidAt:
+          type: ["string", "null"]
+      required:
+        - status
+
+    WebhookAck:
+      type: object
+      properties:
+        received:
+          type: boolean
+      required:
+        - received
+
+    Assessment:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+          enum: [text, photo]
+        skinCondition:
+          type: ["string", "null"]
+        symptoms:
+          type: ["string", "null"]
+        photoUrl:
+          type: ["string", "null"]
+        recommendedProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - type
+        - createdAt
+
+    AssessmentInput:
+      type: object
+      properties:
+        symptoms:
+          type: string
+        skinCondition:
+          type: string
+      required:
+        - symptoms
+
+    PhotoAssessmentInput:
+      type: object
+      properties:
+        photoUrl:
+          type: string
+        skinCondition:
+          type: string
+      required:
+        - photoUrl
+
+    ChatMessageInput:
+      type: object
+      properties:
+        message:
+          type: string
+        conversationHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+      required:
+        - message
+
+    ChatbotResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        detectedCondition:
+          type: ["string", "null"]
+        recommendedProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        suggestedChallenge:
+          type: ["integer", "null"]
+      required:
+        - message
+        - recommendedProducts
+
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        timestamp:
+          type: ["string", "null"]
+      required:
+        - role
+        - content
+
+    Challenge:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        durationDays:
+          type: integer
+        targetConditions:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - description
+        - durationDays
+        - targetConditions
+        - createdAt
+
+    ChallengeInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        durationDays:
+          type: integer
+        targetConditions:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - description
+        - durationDays
+        - targetConditions
+
+    ChallengeDay:
+      type: object
+      properties:
+        id:
+          type: integer
+        challengeId:
+          type: integer
+        dayNumber:
+          type: integer
+        title:
+          type: string
+        morningRoutine:
+          type: string
+        eveningRoutine:
+          type: string
+        tips:
+          type: string
+        recommendedProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+      required:
+        - id
+        - challengeId
+        - dayNumber
+        - title
+        - morningRoutine
+        - eveningRoutine
+        - tips
+
+    UserChallenge:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        challengeId:
+          type: integer
+        challenge:
+          $ref: "#/components/schemas/Challenge"
+        startDate:
+          type: string
+        currentDay:
+          type: integer
+        streakDays:
+          type: integer
+        status:
+          type: string
+          enum: [active, completed, abandoned]
+        completedDays:
+          type: integer
+      required:
+        - id
+        - userId
+        - challengeId
+        - startDate
+        - currentDay
+        - streakDays
+        - status
+        - completedDays
+
+    UserChallengeInput:
+      type: object
+      properties:
+        challengeId:
+          type: integer
+      required:
+        - challengeId
+
+    DayCompletionInput:
+      type: object
+      properties:
+        morningDone:
+          type: boolean
+        eveningDone:
+          type: boolean
+      required:
+        - morningDone
+        - eveningDone
+
+    DayProgress:
+      type: object
+      properties:
+        id:
+          type: integer
+        userChallengeId:
+          type: integer
+        dayNumber:
+          type: integer
+        morningDone:
+          type: boolean
+        eveningDone:
+          type: boolean
+        completedAt:
+          type: ["string", "null"]
+      required:
+        - id
+        - userChallengeId
+        - dayNumber
+        - morningDone
+        - eveningDone
+
+    ChallengeProgress:
+      type: object
+      properties:
+        userChallenge:
+          $ref: "#/components/schemas/UserChallenge"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayProgress"
+        progressPercent:
+          type: integer
+        currentDayContent:
+          $ref: "#/components/schemas/ChallengeDay"
+      required:
+        - userChallenge
+        - days
+        - progressPercent
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: ["string", "null"]
+        skinConditions:
+          type: array
+          items:
+            type: string
+        stockLevel:
+          type: integer
+        inStock:
+          type: boolean
+        averageRating:
+          type: ["number", "null"]
+        reviewCount:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - description
+        - price
+        - skinConditions
+        - stockLevel
+        - inStock
+        - reviewCount
+        - createdAt
+
+    ProductInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        skinConditions:
+          type: array
+          items:
+            type: string
+        stockLevel:
+          type: integer
+      required:
+        - name
+        - description
+        - price
+        - skinConditions
+        - stockLevel
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        skinConditions:
+          type: array
+          items:
+            type: string
+        stockLevel:
+          type: integer
+
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        rating:
+          type: integer
+        comment:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - productId
+        - userId
+        - userName
+        - rating
+        - comment
+        - createdAt
+
+    ReviewInput:
+      type: object
+      properties:
+        rating:
+          type: integer
+        comment:
+          type: string
+      required:
+        - rating
+        - comment
+
+    OrderItem:
+      type: object
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+      required:
+        - productId
+        - productName
+        - quantity
+        - unitPrice
+
+    OrderItemInput:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+      required:
+        - productId
+        - quantity
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        totalAmount:
+          type: number
+        status:
+          type: string
+          enum: [pending, confirmed, shipped, delivered, cancelled]
+        shippingName:
+          type: string
+        shippingAddress:
+          type: string
+        shippingPhone:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - items
+        - totalAmount
+        - status
+        - shippingName
+        - shippingAddress
+        - shippingPhone
+        - createdAt
+
+    OrderInput:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemInput"
+        shippingName:
+          type: string
+        shippingAddress:
+          type: string
+        shippingPhone:
+          type: string
+      required:
+        - items
+        - shippingName
+        - shippingAddress
+        - shippingPhone
+
+    OrderStatusUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, shipped, delivered, cancelled]
+      required:
+        - status
+
+    StoreLocation:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        phone:
+          type: ["string", "null"]
+        latitude:
+          type: ["number", "null"]
+        longitude:
+          type: ["number", "null"]
+        openingHours:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - address
+        - city
+        - state
+
+    DashboardSummary:
+      type: object
+      properties:
+        paymentStatus:
+          type: string
+          enum: [unpaid, paid]
+        activeChallenge:
+          $ref: "#/components/schemas/UserChallenge"
+        currentDayContent:
+          $ref: "#/components/schemas/ChallengeDay"
+        streakDays:
+          type: integer
+        progressPercent:
+          type: integer
+        latestAssessment:
+          $ref: "#/components/schemas/Assessment"
+        recommendedProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+      required:
+        - paymentStatus
+        - streakDays
+        - progressPercent
+        - recommendedProducts
+        - recentOrders
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        paymentStatus:
+          type: string
+          enum: [unpaid, paid]
+        isAdmin:
+          type: boolean
+        activeChallenge:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - clerkId
+        - email
+        - paymentStatus
+        - isAdmin
+        - createdAt
+
+    AdminStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        paidUsers:
+          type: integer
+        totalOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        activeChallengers:
+          type: integer
+        totalProducts:
+          type: integer
+      required:
+        - totalUsers
+        - paidUsers
+        - totalOrders
+        - totalRevenue
+        - activeChallengers
+        - totalProducts
+
+    UploadUrlInput:
+      type: object
+      properties:
+        filename:
+          type: string
+        contentType:
+          type: string
+      required:
+        - filename
+        - contentType
+
+    UploadUrlResult:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+        objectPath:
+          type: string
+        publicUrl:
+          type: string
+      required:
+        - uploadUrl
+        - objectPath
+        - publicUrl
