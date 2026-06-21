@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "SkinSync"
+version = "1.0.0"
+id = "artifacts/skinsync"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22042
+
+[services.development]
+run = "pnpm --filter @workspace/skinsync run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/skinsync", "run", "build" ]
+publicDir = "artifacts/skinsync/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22042"
+BASE_PATH = "/"
