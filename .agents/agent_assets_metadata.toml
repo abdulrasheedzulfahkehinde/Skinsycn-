@@ -1,0 +1,26 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "YrEKlx2-IZpJ01SE_qKZ7"
+uri = "file://artifacts/skinsync/public/hero.png"
+type = "image"
+title = "Woman glowing skin natural sunlight"
+
+[[generated]]
+id = "sCK381Rwj20Ki1TWyDTLd"
+uri = "file://artifacts/skinsync/public/product-serum.png"
+type = "image"
+title = "Skincare serum bottle botanical"
+
+[[generated]]
+id = "3ZVj9D6gV4ZR6-YvfpMLf"
+uri = "file://artifacts/skinsync/public/product-cream.png"
+type = "image"
+title = "Skincare cream jar minimal"
+
+[[generated]]
+id = "EmA_LIh9t4MO3IEXWUaWA"
+uri = "file://artifacts/skinsync/public/product-cleanser.png"
+type = "image"
+title = "Skincare cleanser bottle minimal"

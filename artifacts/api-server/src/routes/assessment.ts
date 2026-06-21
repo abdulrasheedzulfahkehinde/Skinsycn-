@@ -1,0 +1,251 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { db, assessmentsTable, chatMessagesTable, productsTable } from "@workspace/db";
+import { eq, desc } from "drizzle-orm";
+import {
+  CreateAssessmentBody,
+  GetLatestAssessmentResponse,
+  CreatePhotoAssessmentBody,
+  SendChatbotMessageBody,
+  SendChatbotMessageResponse,
+  GetChatHistoryResponse,
+} from "@workspace/api-zod";
+import OpenAI from "openai";
+
+const router: IRouter = Router();
+
+function getOpenAI(): OpenAI {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
+
+const SYSTEM_PROMPT = `You are Lola, an expert skincare AI assistant for Lola Natural Skincare. 
+You help users understand their skin type and conditions, and recommend appropriate Lola Natural Skincare products.
+Be warm, professional, and helpful. Ask clarifying questions about their skin concerns.
+Focus on: skin type (oily/dry/combination/sensitive/normal), conditions (acne/hyperpigmentation/dryness/sensitivity/aging/uneven tone).
+Keep responses concise but informative. After gathering enough information (usually 2-3 exchanges), provide a brief skin assessment and product recommendations.`;
+
+router.post("/assessment", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const parsed = CreateAssessmentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const { skinCondition, symptoms } = parsed.data;
+
+  let aiResponse: string | null = null;
+
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const openai = getOpenAI();
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: `My skin condition is: ${skinCondition}. My symptoms are: ${symptoms}`,
+          },
+        ],
+        max_tokens: 500,
+      });
+      aiResponse = completion.choices[0]?.message?.content ?? null;
+    } catch (err) {
+      req.log.warn({ err }, "OpenAI assessment error — saving without AI response");
+    }
+  }
+
+  const [assessment] = await db
+    .insert(assessmentsTable)
+    .values({
+      userId: req.user.id,
+      type: "text",
+      skinCondition,
+      symptoms,
+      aiResponse,
+    })
+    .returning();
+
+  const products = await db.select().from(productsTable).limit(3);
+
+  res.status(201).json({
+    ...assessment,
+    recommendedProducts: products.map((p) => ({
+      ...p,
+      price: String(p.price),
+      averageRating: p.averageRating ? String(p.averageRating) : null,
+    })),
+  });
+});
+
+router.get("/assessment/latest", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const [assessment] = await db
+    .select()
+    .from(assessmentsTable)
+    .where(eq(assessmentsTable.userId, req.user.id))
+    .orderBy(desc(assessmentsTable.createdAt))
+    .limit(1);
+
+  if (!assessment) {
+    res.status(404).json({ error: "No assessment found" });
+    return;
+  }
+
+  res.json(GetLatestAssessmentResponse.parse(assessment));
+});
+
+router.post("/assessment/photo", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const parsed = CreatePhotoAssessmentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const { photoUrl } = parsed.data;
+
+  let aiResponse: string | null = null;
+
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const openai = getOpenAI();
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: [
+              {
+                type: "image_url",
+                image_url: { url: photoUrl, detail: "low" },
+              },
+              {
+                type: "text",
+                text: "Please analyze this skin photo and provide a detailed skin assessment with product recommendations.",
+              },
+            ],
+          },
+        ],
+        max_tokens: 600,
+      });
+      aiResponse = completion.choices[0]?.message?.content ?? null;
+    } catch (err) {
+      req.log.warn({ err }, "OpenAI photo assessment error");
+    }
+  }
+
+  const [assessment] = await db
+    .insert(assessmentsTable)
+    .values({
+      userId: req.user.id,
+      type: "photo",
+      photoUrl,
+      aiResponse: aiResponse ?? "Photo received. Our skincare expert will review and provide recommendations shortly.",
+    })
+    .returning();
+
+  const products = await db.select().from(productsTable).limit(3);
+
+  res.status(201).json({
+    ...assessment,
+    recommendedProducts: products.map((p) => ({
+      ...p,
+      price: String(p.price),
+      averageRating: p.averageRating ? String(p.averageRating) : null,
+    })),
+  });
+});
+
+router.post("/chatbot/message", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const parsed = SendChatbotMessageBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const { message } = parsed.data;
+
+  await db.insert(chatMessagesTable).values({
+    userId: req.user.id,
+    role: "user",
+    content: message,
+  });
+
+  const history = await db
+    .select()
+    .from(chatMessagesTable)
+    .where(eq(chatMessagesTable.userId, req.user.id))
+    .orderBy(chatMessagesTable.createdAt)
+    .limit(20);
+
+  let reply = "Thank you for sharing that. I am processing your skin concern and will provide recommendations shortly.";
+
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const openai = getOpenAI();
+      const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...history.slice(0, -1).map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+        })),
+        { role: "user", content: message },
+      ];
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages,
+        max_tokens: 400,
+      });
+
+      reply = completion.choices[0]?.message?.content ?? reply;
+    } catch (err) {
+      req.log.warn({ err }, "OpenAI chatbot error");
+    }
+  }
+
+  await db.insert(chatMessagesTable).values({
+    userId: req.user.id,
+    role: "assistant",
+    content: reply,
+  });
+
+  res.json(SendChatbotMessageResponse.parse({ reply }));
+});
+
+router.get("/chatbot/history", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const messages = await db
+    .select()
+    .from(chatMessagesTable)
+    .where(eq(chatMessagesTable.userId, req.user.id))
+    .orderBy(chatMessagesTable.createdAt)
+    .limit(50);
+
+  res.json(GetChatHistoryResponse.parse(messages));
+});
+
+export default router;

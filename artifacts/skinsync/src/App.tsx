@@ -1,26 +1,107 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@workspace/replit-auth-web";
+import { useGetPaymentStatus, getGetPaymentStatusQueryKey } from "@workspace/api-client-react";
+
 import NotFound from "@/pages/not-found";
+import Landing from "@/pages/landing";
+import Login from "@/pages/login";
+import Paywall from "@/pages/paywall";
+import Onboarding from "@/pages/onboarding";
+import Dashboard from "@/pages/dashboard";
+import Challenges from "@/pages/challenges";
+import ChallengeDay from "@/pages/challenges-day";
+import Shop from "@/pages/shop";
+import ProductDetail from "@/pages/product-detail";
+import Orders from "@/pages/orders";
+import Checkout from "@/pages/checkout";
+import StoreLocations from "@/pages/store-locations";
+import AdminDashboard from "@/pages/admin/dashboard";
+import AdminProducts from "@/pages/admin/products";
+import AdminOrders from "@/pages/admin/orders";
+import AdminUsers from "@/pages/admin/users";
+import { AppLayout } from "@/components/layout/AppLayout";
 
 const queryClient = new QueryClient();
 
-function Home() {
+function ProtectedRoute({ component: Component, adminOnly = false, ...rest }: any) {
+  const { user, isLoading: isAuthLoading, isAuthenticated } = useAuth();
+  const { data: paymentStatus, isLoading: isPaymentLoading } = useGetPaymentStatus({
+    query: {
+      enabled: isAuthenticated,
+      queryKey: getGetPaymentStatusQueryKey()
+    }
+  });
+
+  if (isAuthLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse">Loading...</div></div>;
+  if (!isAuthenticated) return <Redirect to="/login" />;
+  
+  if (adminOnly && !user?.isAdmin) {
+    return <Redirect to="/dashboard" />;
+  }
+
+  if (!adminOnly && !isPaymentLoading && paymentStatus?.status === 'unpaid' && rest.path !== '/paywall') {
+    return <Redirect to="/paywall" />;
+  }
+
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-gray-900">Replit Agent is building...</h1>
-        <p className="mt-2 text-sm text-gray-600">Your app will appear here once it's ready.</p>
-      </div>
-    </div>
+    <AppLayout admin={adminOnly}>
+      <Component {...rest} />
+    </AppLayout>
   );
 }
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={Landing} />
+      <Route path="/login" component={Login} />
+      <Route path="/paywall" component={Paywall} />
+      
+      <Route path="/onboarding">
+        {() => <ProtectedRoute component={Onboarding} />}
+      </Route>
+      <Route path="/dashboard">
+        {() => <ProtectedRoute component={Dashboard} />}
+      </Route>
+      <Route path="/challenges">
+        {() => <ProtectedRoute component={Challenges} />}
+      </Route>
+      <Route path="/challenges/:id/day/:day">
+        {() => <ProtectedRoute component={ChallengeDay} />}
+      </Route>
+      <Route path="/shop">
+        {() => <ProtectedRoute component={Shop} />}
+      </Route>
+      <Route path="/shop/:id">
+        {() => <ProtectedRoute component={ProductDetail} />}
+      </Route>
+      <Route path="/orders">
+        {() => <ProtectedRoute component={Orders} />}
+      </Route>
+      <Route path="/orders/new">
+        {() => <ProtectedRoute component={Checkout} />}
+      </Route>
+      <Route path="/store-locations">
+        {() => <ProtectedRoute component={StoreLocations} />}
+      </Route>
+
+      {/* Admin Routes */}
+      <Route path="/admin">
+        {() => <ProtectedRoute component={AdminDashboard} adminOnly />}
+      </Route>
+      <Route path="/admin/products">
+        {() => <ProtectedRoute component={AdminProducts} adminOnly />}
+      </Route>
+      <Route path="/admin/orders">
+        {() => <ProtectedRoute component={AdminOrders} adminOnly />}
+      </Route>
+      <Route path="/admin/users">
+        {() => <ProtectedRoute component={AdminUsers} adminOnly />}
+      </Route>
+
       <Route component={NotFound} />
     </Switch>
   );
