@@ -30,3 +30,9 @@ externalPort = 8081
 [[ports]]
 localPort = 22042
 externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+VITE_TAWK_PROPERTY_ID = "6a2f12c517984b1d3de8c500"
+VITE_TAWK_WIDGET_KEY = "02e7c48a45b01dc720ac918bd393073b888178b8"

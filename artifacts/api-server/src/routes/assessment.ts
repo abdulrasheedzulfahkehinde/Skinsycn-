@@ -17,11 +17,14 @@ function getOpenAI(): OpenAI {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 }
 
-const SYSTEM_PROMPT = `You are Lola, an expert skincare AI assistant for Lola Natural Skincare. 
-You help users understand their skin type and conditions, and recommend appropriate Lola Natural Skincare products.
-Be warm, professional, and helpful. Ask clarifying questions about their skin concerns.
+const LOLA_BRAND_URL = "https://lola-natural-skin-care.p.tawk.email";
+
+const SYSTEM_PROMPT = `You are Lola, an expert AI skincare consultant for Lola Natural Skincare.
+You help users understand their skin type and conditions, and recommend Lola Natural Skincare products tailored to their needs.
+Be warm, empathetic, and professional. Ask focused clarifying questions about their skin concerns.
 Focus on: skin type (oily/dry/combination/sensitive/normal), conditions (acne/hyperpigmentation/dryness/sensitivity/aging/uneven tone).
-Keep responses concise but informative. After gathering enough information (usually 2-3 exchanges), provide a brief skin assessment and product recommendations.`;
+Keep responses concise but informative. After 2-3 exchanges with enough information, provide a clear skin diagnosis and product recommendations.
+At the end of your assessment, always invite the user to explore the full Lola Natural Skincare range and connect with the team at ${LOLA_BRAND_URL} for personalized product guidance and support.`;
 
 router.post("/assessment", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
