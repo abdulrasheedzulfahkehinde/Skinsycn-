@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ImageUploadField } from "@/components/ImageUploadField";
 
 type ProductForm = {
   name: string;
@@ -163,8 +164,10 @@ export default function AdminProducts() {
                 <FormField control={form.control} name="imageUrl"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Image URL</FormLabel>
-                      <FormControl><Input data-testid="input-product-image" {...field} /></FormControl>
+                      <FormLabel>Product Image</FormLabel>
+                      <FormControl>
+                        <ImageUploadField value={field.value ?? ""} onChange={field.onChange} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )} />
