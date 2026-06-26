@@ -6,7 +6,7 @@ import {
   useCompleteChallengeDay
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { CheckCircle2, Circle, Flame, ChevronRight } from "lucide-react";
+import { CheckCircle2, Circle, Flame, ChevronRight, Settings } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 export default function Dashboard() {
