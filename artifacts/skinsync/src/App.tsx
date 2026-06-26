@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation, useRoute } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -29,97 +29,82 @@ import { AdminGate } from "@/components/AdminGate";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ component: Component, isAdminPage = false, ...rest }: any) {
-  const { isLoading: isAuthLoading, isAuthenticated } = useAuth();
-  const { data: paymentStatus, isLoading: isPaymentLoading } = useGetPaymentStatus({
-    query: {
-      enabled: isAuthenticated && !isAdminPage,
-      queryKey: getGetPaymentStatusQueryKey()
-    }
-  });
-
-  if (isAuthLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse">Loading...</div></div>;
-  if (!isAuthenticated) return <Redirect to="/login" />;
-
-  if (!isAdminPage && !isPaymentLoading && paymentStatus?.status === 'unpaid') {
-    return <Redirect to="/paywall" />;
-  }
-
-  return (
-    <AppLayout admin={isAdminPage}>
-      <Component {...rest} />
-    </AppLayout>
-  );
-}
-
-function AdminRoute({ component: Component }: { component: React.ComponentType<any> }) {
+function useProtectedRoute() {
   const { isLoading, isAuthenticated } = useAuth();
   const [location] = useLocation();
+  const { data: paymentStatus, isLoading: isPaymentLoading } = useGetPaymentStatus({
+    query: {
+      enabled: isAuthenticated,
+      queryKey: getGetPaymentStatusQueryKey(),
+    },
+  });
+  return { isLoading, isAuthenticated, isPaymentLoading, paymentStatus, location };
+}
 
-  if (isLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse">Loading...</div></div>;
+function MemberPage({ Page }: { Page: React.ComponentType }) {
+  const { isLoading, isAuthenticated, isPaymentLoading, paymentStatus } = useProtectedRoute();
+  if (isLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse text-primary">Loading…</div></div>;
+  if (!isAuthenticated) return <Redirect to="/login" />;
+  if (!isPaymentLoading && paymentStatus?.status === "unpaid") return <Redirect to="/paywall" />;
+  return <AppLayout><Page /></AppLayout>;
+}
+
+function AdminPage({ Page }: { Page: React.ComponentType }) {
+  const { isLoading, isAuthenticated, location } = useProtectedRoute();
+  if (isLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse text-primary">Loading…</div></div>;
   if (!isAuthenticated) return <Redirect to={`/login?returnTo=${encodeURIComponent(location)}`} />;
-
   return (
     <AdminGate>
       <AppLayout admin>
-        <Component />
+        <Page />
       </AppLayout>
     </AdminGate>
   );
 }
 
+// Concrete page wrappers — required for Wouter v3 `component` prop
+const OnboardingPage  = () => <MemberPage Page={Onboarding} />;
+const DashboardPage   = () => <MemberPage Page={Dashboard} />;
+const ChallengesPage  = () => <MemberPage Page={Challenges} />;
+const ChallengeDayPage = () => <MemberPage Page={ChallengeDay} />;
+const ShopPage        = () => <MemberPage Page={Shop} />;
+const ProductDetailPage = () => <MemberPage Page={ProductDetail} />;
+const OrdersPage      = () => <MemberPage Page={Orders} />;
+const CheckoutPage    = () => <MemberPage Page={Checkout} />;
+const StoreLocationsPage = () => <MemberPage Page={StoreLocations} />;
+
+const AdminDashboardPage = () => <AdminPage Page={AdminDashboard} />;
+const AdminProductsPage  = () => <AdminPage Page={AdminProducts} />;
+const AdminOrdersPage    = () => <AdminPage Page={AdminOrders} />;
+const AdminUsersPage     = () => <AdminPage Page={AdminUsers} />;
+const AdminBrandPage     = () => <AdminPage Page={AdminBrand} />;
+
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Landing} />
-      <Route path="/login" component={Login} />
-      <Route path="/paywall" component={Paywall} />
-      <Route path="/lola" component={LolaPage} />
-      
-      <Route path="/onboarding">
-        {() => <ProtectedRoute component={Onboarding} />}
-      </Route>
-      <Route path="/dashboard">
-        {() => <ProtectedRoute component={Dashboard} />}
-      </Route>
-      <Route path="/challenges">
-        {() => <ProtectedRoute component={Challenges} />}
-      </Route>
-      <Route path="/challenges/:id/day/:day">
-        {() => <ProtectedRoute component={ChallengeDay} />}
-      </Route>
-      <Route path="/shop">
-        {() => <ProtectedRoute component={Shop} />}
-      </Route>
-      <Route path="/shop/:id">
-        {() => <ProtectedRoute component={ProductDetail} />}
-      </Route>
-      <Route path="/orders">
-        {() => <ProtectedRoute component={Orders} />}
-      </Route>
-      <Route path="/orders/new">
-        {() => <ProtectedRoute component={Checkout} />}
-      </Route>
-      <Route path="/store-locations">
-        {() => <ProtectedRoute component={StoreLocations} />}
-      </Route>
+      {/* Public */}
+      <Route path="/"               component={Landing} />
+      <Route path="/login"          component={Login} />
+      <Route path="/paywall"        component={Paywall} />
+      <Route path="/lola"           component={LolaPage} />
 
-      {/* Admin Routes — password gated */}
-      <Route path="/admin">
-        {() => <AdminRoute component={AdminDashboard} />}
-      </Route>
-      <Route path="/admin/products">
-        {() => <AdminRoute component={AdminProducts} />}
-      </Route>
-      <Route path="/admin/orders">
-        {() => <AdminRoute component={AdminOrders} />}
-      </Route>
-      <Route path="/admin/users">
-        {() => <AdminRoute component={AdminUsers} />}
-      </Route>
-      <Route path="/admin/brand">
-        {() => <AdminRoute component={AdminBrand} />}
-      </Route>
+      {/* Member */}
+      <Route path="/onboarding"     component={OnboardingPage} />
+      <Route path="/dashboard"      component={DashboardPage} />
+      <Route path="/challenges"     component={ChallengesPage} />
+      <Route path="/challenges/:id/day/:day" component={ChallengeDayPage} />
+      <Route path="/shop"           component={ShopPage} />
+      <Route path="/shop/:id"       component={ProductDetailPage} />
+      <Route path="/orders"         component={OrdersPage} />
+      <Route path="/orders/new"     component={CheckoutPage} />
+      <Route path="/store-locations" component={StoreLocationsPage} />
+
+      {/* Admin — password gated */}
+      <Route path="/admin"          component={AdminDashboardPage} />
+      <Route path="/admin/products" component={AdminProductsPage} />
+      <Route path="/admin/orders"   component={AdminOrdersPage} />
+      <Route path="/admin/users"    component={AdminUsersPage} />
+      <Route path="/admin/brand"    component={AdminBrandPage} />
 
       <Route component={NotFound} />
     </Switch>

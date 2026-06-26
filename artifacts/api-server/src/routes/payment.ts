@@ -166,7 +166,7 @@ router.get("/payment/status", async (req: Request, res: Response) => {
 
   res.json(
     GetPaymentStatusResponse.parse({
-      paymentStatus: user?.paymentStatus ?? "unpaid",
+      status: user?.paymentStatus ?? "unpaid",
       paidAt: user?.paidAt ?? null,
     }),
   );
