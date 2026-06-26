@@ -1,4 +1,12 @@
+import { useAuth } from "@workspace/replit-auth-web";
+import { Redirect } from "wouter";
+
 export default function Landing() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) return null;
+  if (isAuthenticated) return <Redirect to="/dashboard" />;
+
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
       <header className="px-6 py-4 flex items-center justify-between">
