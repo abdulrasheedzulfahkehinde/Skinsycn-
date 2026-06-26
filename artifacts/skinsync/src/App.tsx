@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation, useRoute } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -29,37 +29,41 @@ import { AdminGate } from "@/components/AdminGate";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ component: Component, adminOnly = false, ...rest }: any) {
-  const { user, isLoading: isAuthLoading, isAuthenticated } = useAuth();
+function ProtectedRoute({ component: Component, isAdminPage = false, ...rest }: any) {
+  const { isLoading: isAuthLoading, isAuthenticated } = useAuth();
   const { data: paymentStatus, isLoading: isPaymentLoading } = useGetPaymentStatus({
     query: {
-      enabled: isAuthenticated,
+      enabled: isAuthenticated && !isAdminPage,
       queryKey: getGetPaymentStatusQueryKey()
     }
   });
 
   if (isAuthLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse">Loading...</div></div>;
   if (!isAuthenticated) return <Redirect to="/login" />;
-  
-  if (adminOnly && !user?.isAdmin) {
-    return <Redirect to="/dashboard" />;
-  }
 
-  if (!adminOnly && !isPaymentLoading && paymentStatus?.status === 'unpaid' && rest.path !== '/paywall') {
+  if (!isAdminPage && !isPaymentLoading && paymentStatus?.status === 'unpaid') {
     return <Redirect to="/paywall" />;
   }
 
   return (
-    <AppLayout admin={adminOnly}>
+    <AppLayout admin={isAdminPage}>
       <Component {...rest} />
     </AppLayout>
   );
 }
 
 function AdminRoute({ component: Component }: { component: React.ComponentType<any> }) {
+  const { isLoading, isAuthenticated } = useAuth();
+  const [location] = useLocation();
+
+  if (isLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse">Loading...</div></div>;
+  if (!isAuthenticated) return <Redirect to={`/login?returnTo=${encodeURIComponent(location)}`} />;
+
   return (
     <AdminGate>
-      <ProtectedRoute component={Component} adminOnly />
+      <AppLayout admin>
+        <Component />
+      </AppLayout>
     </AdminGate>
   );
 }
