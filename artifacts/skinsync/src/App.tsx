@@ -18,11 +18,14 @@ import ProductDetail from "@/pages/product-detail";
 import Orders from "@/pages/orders";
 import Checkout from "@/pages/checkout";
 import StoreLocations from "@/pages/store-locations";
+import LolaPage from "@/pages/lola";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AdminProducts from "@/pages/admin/products";
 import AdminOrders from "@/pages/admin/orders";
 import AdminUsers from "@/pages/admin/users";
+import AdminBrand from "@/pages/admin/brand";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { AdminGate } from "@/components/AdminGate";
 
 const queryClient = new QueryClient();
 
@@ -53,12 +56,21 @@ function ProtectedRoute({ component: Component, adminOnly = false, ...rest }: an
   );
 }
 
+function AdminRoute({ component: Component }: { component: React.ComponentType<any> }) {
+  return (
+    <AdminGate>
+      <ProtectedRoute component={Component} adminOnly />
+    </AdminGate>
+  );
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/paywall" component={Paywall} />
+      <Route path="/lola" component={LolaPage} />
       
       <Route path="/onboarding">
         {() => <ProtectedRoute component={Onboarding} />}
@@ -88,18 +100,21 @@ function Router() {
         {() => <ProtectedRoute component={StoreLocations} />}
       </Route>
 
-      {/* Admin Routes */}
+      {/* Admin Routes — password gated */}
       <Route path="/admin">
-        {() => <ProtectedRoute component={AdminDashboard} adminOnly />}
+        {() => <AdminRoute component={AdminDashboard} />}
       </Route>
       <Route path="/admin/products">
-        {() => <ProtectedRoute component={AdminProducts} adminOnly />}
+        {() => <AdminRoute component={AdminProducts} />}
       </Route>
       <Route path="/admin/orders">
-        {() => <ProtectedRoute component={AdminOrders} adminOnly />}
+        {() => <AdminRoute component={AdminOrders} />}
       </Route>
       <Route path="/admin/users">
-        {() => <ProtectedRoute component={AdminUsers} adminOnly />}
+        {() => <AdminRoute component={AdminUsers} />}
+      </Route>
+      <Route path="/admin/brand">
+        {() => <AdminRoute component={AdminBrand} />}
       </Route>
 
       <Route component={NotFound} />

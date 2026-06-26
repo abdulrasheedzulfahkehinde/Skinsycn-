@@ -6,3 +6,4 @@ export * from "./assessments";
 export * from "./orders";
 export * from "./storeLocations";
 export * from "./payments";
+export * from "./brandInfo";

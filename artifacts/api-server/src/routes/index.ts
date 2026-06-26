@@ -12,6 +12,7 @@ import adminRouter from "./admin";
 import paymentRouter from "./payment";
 import assessmentRouter from "./assessment";
 import storageRouter from "./storage";
+import brandRouter from "./brand";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(adminRouter);
 router.use(paymentRouter);
 router.use(assessmentRouter);
 router.use(storageRouter);
+router.use(brandRouter);
 
 export default router;
