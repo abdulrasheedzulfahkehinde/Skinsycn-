@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-const PAYSTACK_SECRET = process.env.SLACK_TEST_API_KEY ?? "";
+const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY ?? "";
 const ACTIVATION_AMOUNT = 50000;
 
 router.post("/payment/initiate", async (req: Request, res: Response) => {
