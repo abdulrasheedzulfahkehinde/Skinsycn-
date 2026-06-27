@@ -54,9 +54,17 @@ export default function Dashboard() {
           <p className="text-muted-foreground text-sm font-medium uppercase tracking-wider mb-1">WELCOME BACK</p>
           <h1 className="text-3xl font-serif">{user?.firstName || 'Beautiful'}</h1>
         </div>
-        <div className="flex items-center gap-2 bg-accent text-primary px-3 py-1.5 rounded-full">
-          <Flame className="w-4 h-4" />
-          <span className="font-bold">{summary?.streakDays || 0}</span>
+        <div className="flex items-center gap-3">
+          <Link href="/admin">
+            <button className="flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium hover:bg-primary/20 transition-colors">
+              <Settings className="w-3.5 h-3.5" />
+              Admin
+            </button>
+          </Link>
+          <div className="flex items-center gap-2 bg-accent text-primary px-3 py-1.5 rounded-full">
+            <Flame className="w-4 h-4" />
+            <span className="font-bold">{summary?.streakDays || 0}</span>
+          </div>
         </div>
       </header>
 
