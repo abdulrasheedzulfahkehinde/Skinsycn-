@@ -3,12 +3,11 @@ import {
   Home, 
   Target, 
   ShoppingBag, 
-  MapPin, 
+  MessageCircle,
   LogOut,
   Package,
   Users,
   Leaf,
-  BookOpen
 } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 
@@ -23,10 +22,10 @@ export function AppLayout({ children, admin }: { children: React.ReactNode, admi
     { icon: Leaf, label: "Lola Brand", href: "/admin/brand" },
   ] : [
     { icon: Home, label: "Hub", href: "/dashboard" },
+    { icon: MessageCircle, label: "Lola AI", href: "/onboarding" },
     { icon: Target, label: "Challenges", href: "/challenges" },
     { icon: ShoppingBag, label: "Shop", href: "/shop" },
     { icon: Leaf, label: "Lola", href: "/lola" },
-    { icon: MapPin, label: "Stores", href: "/store-locations" },
   ];
 
   return (

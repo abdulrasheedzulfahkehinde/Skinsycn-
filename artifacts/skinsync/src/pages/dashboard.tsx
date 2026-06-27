@@ -6,7 +6,7 @@ import {
   useCompleteChallengeDay
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { CheckCircle2, Circle, Flame, ChevronRight, Settings } from "lucide-react";
+import { CheckCircle2, Circle, Flame, ChevronRight, Settings, MessageCircle, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 export default function Dashboard() {
@@ -67,6 +67,22 @@ export default function Dashboard() {
           </div>
         </div>
       </header>
+
+      {/* Lola AI Chat Card */}
+      <Link href="/onboarding">
+        <div className="block bg-gradient-to-br from-primary to-primary/80 text-primary-foreground rounded-2xl p-5 shadow-md hover:shadow-lg transition-all cursor-pointer">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center flex-none">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold text-lg">Chat with Lola AI</p>
+              <p className="text-primary-foreground/80 text-sm">Get your personalized skin assessment</p>
+            </div>
+            <MessageCircle className="w-5 h-5 opacity-70" />
+          </div>
+        </div>
+      </Link>
 
       {/* Active Challenge */}
       <section>
