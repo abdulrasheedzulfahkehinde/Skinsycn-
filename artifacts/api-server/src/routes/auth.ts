@@ -75,13 +75,17 @@ async function upsertUser(claims: Record<string, unknown>) {
 
   const [user] = await db
     .insert(usersTable)
-    .values({ ...userData, isAdmin: shouldBeAdmin })
+    .values({
+      ...userData,
+      isAdmin: shouldBeAdmin,
+      ...(shouldBeAdmin ? { paymentStatus: "paid", paidAt: new Date() } : {}),
+    })
     .onConflictDoUpdate({
       target: usersTable.id,
       set: {
         ...userData,
-        // If no admins exist yet, promote this user on conflict too
-        ...(shouldBeAdmin ? { isAdmin: true } : {}),
+        // If no admins exist yet, promote this user and mark as paid
+        ...(shouldBeAdmin ? { isAdmin: true, paymentStatus: "paid", paidAt: new Date() } : {}),
         updatedAt: new Date(),
       },
     })

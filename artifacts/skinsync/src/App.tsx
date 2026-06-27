@@ -1,3 +1,4 @@
+import React from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -38,14 +39,22 @@ function useProtectedRoute() {
       queryKey: getGetPaymentStatusQueryKey(),
     },
   });
-  return { isLoading, isAuthenticated, isPaymentLoading, paymentStatus, location };
+  const [isAdmin, setIsAdmin] = React.useState(false);
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+    fetch("/api/users/me", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d: { isAdmin?: boolean } | null) => { if (d?.isAdmin) setIsAdmin(true); })
+      .catch(() => {});
+  }, [isAuthenticated]);
+  return { isLoading, isAuthenticated, isPaymentLoading, paymentStatus, location, isAdmin };
 }
 
 function MemberPage({ Page }: { Page: React.ComponentType }) {
-  const { isLoading, isAuthenticated, isPaymentLoading, paymentStatus } = useProtectedRoute();
+  const { isLoading, isAuthenticated, isPaymentLoading, paymentStatus, isAdmin } = useProtectedRoute();
   if (isLoading) return <div className="flex h-[100dvh] items-center justify-center"><div className="animate-pulse text-primary">Loading…</div></div>;
   if (!isAuthenticated) return <Redirect to="/login" />;
-  if (!isPaymentLoading && paymentStatus?.status === "unpaid") return <Redirect to="/paywall" />;
+  if (!isAdmin && !isPaymentLoading && paymentStatus?.status === "unpaid") return <Redirect to="/paywall" />;
   return <AppLayout><Page /></AppLayout>;
 }
 
