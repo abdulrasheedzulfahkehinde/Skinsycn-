@@ -153,7 +153,8 @@ router.get("/callback", async (req: Request, res: Response) => {
       expectedState,
       idTokenExpected: true,
     });
-  } catch {
+  } catch (err) {
+    req.log.error({ err }, "OIDC callback token exchange failed");
     res.redirect("/api/login");
     return;
   }
