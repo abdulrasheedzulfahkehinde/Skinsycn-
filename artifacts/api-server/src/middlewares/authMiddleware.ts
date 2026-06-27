@@ -1,6 +1,8 @@
 import * as oidc from "openid-client";
 import { type Request, type Response, type NextFunction } from "express";
 import type { AuthUser } from "@workspace/api-zod";
+import { db, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import {
   clearSession,
   getOidcConfig,
@@ -12,7 +14,9 @@ import {
 
 declare global {
   namespace Express {
-    interface User extends AuthUser {}
+    interface User extends AuthUser {
+      isAdmin?: boolean;
+    }
 
     interface Request {
       isAuthenticated(): this is AuthedRequest;
@@ -82,6 +86,17 @@ export async function authMiddleware(
     return;
   }
 
-  req.user = refreshed.user;
+  // Load isAdmin from DB so admin routes work correctly
+  try {
+    const [dbUser] = await db
+      .select({ isAdmin: usersTable.isAdmin })
+      .from(usersTable)
+      .where(eq(usersTable.id, refreshed.user.id));
+
+    req.user = { ...refreshed.user, isAdmin: dbUser?.isAdmin ?? false };
+  } catch {
+    req.user = refreshed.user;
+  }
+
   next();
 }

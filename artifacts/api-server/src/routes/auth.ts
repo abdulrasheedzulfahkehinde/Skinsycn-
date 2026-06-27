@@ -2,6 +2,7 @@ import * as oidc from "openid-client";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { GetCurrentAuthUserResponse } from "@workspace/api-zod";
 import { db, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import {
   clearSession,
   getOidcConfig,
@@ -63,9 +64,18 @@ async function upsertUser(claims: Record<string, unknown>) {
       | null,
   };
 
+  // Check if any admin exists — if not, make this the first admin automatically
+  const existingAdmins = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.isAdmin, true))
+    .limit(1);
+
+  const shouldBeAdmin = existingAdmins.length === 0;
+
   const [user] = await db
     .insert(usersTable)
-    .values(userData)
+    .values({ ...userData, isAdmin: shouldBeAdmin })
     .onConflictDoUpdate({
       target: usersTable.id,
       set: {

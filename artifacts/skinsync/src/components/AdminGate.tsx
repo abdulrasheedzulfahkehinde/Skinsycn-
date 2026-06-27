@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Lock, Loader2 } from "lucide-react";
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD ?? "";
@@ -6,9 +6,33 @@ const SESSION_KEY = "admin_unlocked";
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "true");
+  const [checking, setChecking] = useState(!unlocked);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Check if user is already admin in DB — skip password prompt if so
+  useEffect(() => {
+    if (unlocked) return;
+    fetch("/api/users/me", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data: { isAdmin?: boolean } | null) => {
+        if (data?.isAdmin) {
+          sessionStorage.setItem(SESSION_KEY, "true");
+          setUnlocked(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setChecking(false));
+  }, [unlocked]);
+
+  if (checking) {
+    return (
+      <div className="min-h-[100dvh] bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (unlocked) return <>{children}</>;
 
