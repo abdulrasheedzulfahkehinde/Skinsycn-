@@ -125,6 +125,33 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
   if (process.env.OPENAI_API_KEY) {
     try {
       const openai = getOpenAI();
+
+      // Fetch the image and convert to base64 so OpenAI can access it
+      // (photoUrl may be a relative path that OpenAI can't reach)
+      let imageContent: OpenAI.Chat.ChatCompletionContentPartImage;
+      try {
+        const baseUrl = `http://127.0.0.1:${process.env.PORT || 8080}`;
+        const fullUrl = photoUrl.startsWith("http") ? photoUrl : `${baseUrl}${photoUrl}`;
+        const imgResponse = await fetch(fullUrl);
+        if (imgResponse.ok) {
+          const buffer = await imgResponse.arrayBuffer();
+          const contentType = imgResponse.headers.get("content-type") || "image/jpeg";
+          const base64 = Buffer.from(buffer).toString("base64");
+          imageContent = {
+            type: "image_url",
+            image_url: { url: `data:${contentType};base64,${base64}`, detail: "low" },
+          };
+        } else {
+          throw new Error(`Failed to fetch image: ${imgResponse.status}`);
+        }
+      } catch (fetchErr) {
+        req.log.warn({ err: fetchErr }, "Could not fetch photo for base64 encoding, using URL directly");
+        imageContent = {
+          type: "image_url",
+          image_url: { url: photoUrl, detail: "low" },
+        };
+      }
+
       const completion = await openai.chat.completions.create({
         model: "gpt-4o",
         messages: [
@@ -132,10 +159,7 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
           {
             role: "user",
             content: [
-              {
-                type: "image_url",
-                image_url: { url: photoUrl, detail: "low" },
-              },
+              imageContent,
               {
                 type: "text",
                 text: "Please analyze this skin photo and provide a detailed skin assessment with product recommendations.",
@@ -221,8 +245,8 @@ router.post("/chatbot/message", async (req: Request, res: Response) => {
       });
 
       reply = completion.choices[0]?.message?.content ?? reply;
-    } catch (err) {
-      req.log.warn({ err }, "OpenAI chatbot error");
+    } catch (err: any) {
+      req.log.error({ err, status: err?.status, message: err?.message }, "OpenAI chatbot error — check OPENAI_API_KEY");
     }
   }
 
