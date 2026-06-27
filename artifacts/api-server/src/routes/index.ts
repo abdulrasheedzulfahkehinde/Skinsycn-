@@ -13,6 +13,7 @@ import paymentRouter from "./payment";
 import assessmentRouter from "./assessment";
 import storageRouter from "./storage";
 import brandRouter from "./brand";
+import openaiChatRouter from "./openai/chat.js";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(paymentRouter);
 router.use(assessmentRouter);
 router.use(storageRouter);
 router.use(brandRouter);
+router.use(openaiChatRouter);
 
 export default router;

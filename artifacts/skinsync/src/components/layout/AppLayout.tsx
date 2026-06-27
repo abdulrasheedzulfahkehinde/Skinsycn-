@@ -33,7 +33,7 @@ export function AppLayout({ children, admin }: { children: React.ReactNode, admi
 
   const memberNavItems = [
     { icon: Home, label: "Hub", href: "/dashboard" },
-    { icon: MessageCircle, label: "Lola AI", href: "/onboarding" },
+    { icon: MessageCircle, label: "Lola AI", href: "/chat" },
     { icon: Target, label: "Challenges", href: "/challenges" },
     { icon: ShoppingBag, label: "Shop", href: "/shop" },
     { icon: Leaf, label: "Lola", href: "/lola" },

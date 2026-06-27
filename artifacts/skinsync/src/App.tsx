@@ -20,6 +20,7 @@ import Orders from "@/pages/orders";
 import Checkout from "@/pages/checkout";
 import StoreLocations from "@/pages/store-locations";
 import LolaPage from "@/pages/lola";
+import ChatPage from "@/pages/chat";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AdminProducts from "@/pages/admin/products";
 import AdminOrders from "@/pages/admin/orders";
@@ -81,6 +82,7 @@ const ProductDetailPage = () => <MemberPage Page={ProductDetail} />;
 const OrdersPage      = () => <MemberPage Page={Orders} />;
 const CheckoutPage    = () => <MemberPage Page={Checkout} />;
 const StoreLocationsPage = () => <MemberPage Page={StoreLocations} />;
+const ChatPageWrapper    = () => <MemberPage Page={ChatPage} />;
 
 const AdminDashboardPage = () => <AdminPage Page={AdminDashboard} />;
 const AdminProductsPage  = () => <AdminPage Page={AdminProducts} />;
@@ -107,6 +109,7 @@ function Router() {
       <Route path="/orders"         component={OrdersPage} />
       <Route path="/orders/new"     component={CheckoutPage} />
       <Route path="/store-locations" component={StoreLocationsPage} />
+      <Route path="/chat"           component={ChatPageWrapper} />
 
       {/* Admin — password gated */}
       <Route path="/admin"          component={AdminDashboardPage} />
