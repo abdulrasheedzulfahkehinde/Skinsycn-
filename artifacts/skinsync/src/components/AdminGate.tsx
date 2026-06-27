@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, Loader2 } from "lucide-react";
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD ?? "";
 const SESSION_KEY = "admin_unlocked";
@@ -7,18 +7,43 @@ const SESSION_KEY = "admin_unlocked";
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "true");
   const [input, setInput] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   if (unlocked) return <>{children}</>;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (input === ADMIN_PASSWORD) {
-      sessionStorage.setItem(SESSION_KEY, "true");
-      setUnlocked(true);
-    } else {
-      setError(true);
+
+    if (input !== ADMIN_PASSWORD) {
+      setError("Incorrect password. Try again.");
       setInput("");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/admin/promote", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: input }),
+      });
+
+      if (res.ok) {
+        sessionStorage.setItem(SESSION_KEY, "true");
+        setUnlocked(true);
+      } else if (res.status === 401) {
+        setError("You must be logged in to access the admin panel.");
+      } else {
+        setError("Admin promotion failed. Please try again.");
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -34,16 +59,19 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
           <input
             type="password"
             value={input}
-            onChange={(e) => { setInput(e.target.value); setError(false); }}
+            onChange={(e) => { setInput(e.target.value); setError(""); }}
             placeholder="Password"
-            className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            disabled={loading}
+            className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
           />
-          {error && <p className="text-destructive text-xs">Incorrect password. Try again.</p>}
+          {error && <p className="text-destructive text-xs">{error}</p>}
           <button
             type="submit"
-            className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium text-sm"
+            disabled={loading || !input}
+            className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            Unlock Admin Panel
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {loading ? "Verifying…" : "Unlock Admin Panel"}
           </button>
         </form>
       </div>

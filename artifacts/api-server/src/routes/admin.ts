@@ -233,6 +233,29 @@ router.post("/admin/challenges", async (req: Request, res: Response) => {
   res.status(201).json({ ...challenge, createdAt: toIso(challenge.createdAt) });
 });
 
+router.post("/admin/promote", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { password } = req.body as { password?: string };
+  const adminPassword = process.env.VITE_ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD ?? "";
+
+  if (!adminPassword || password !== adminPassword) {
+    res.status(403).json({ error: "Invalid admin password" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ isAdmin: true })
+    .where(eq(usersTable.id, (req.user as { id: string }).id))
+    .returning();
+
+  res.json({ success: true, isAdmin: updated?.isAdmin ?? true });
+});
+
 router.get("/admin/stats", async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 

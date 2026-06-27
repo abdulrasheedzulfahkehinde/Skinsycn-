@@ -1,5 +1,5 @@
 import { useAuth } from "@workspace/replit-auth-web";
-import { Redirect } from "wouter";
+import { Redirect, Link } from "wouter";
 
 export default function Landing() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -11,7 +11,12 @@ export default function Landing() {
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
       <header className="px-6 py-4 flex items-center justify-between">
         <h1 className="text-2xl font-serif text-primary">SkinSync</h1>
-        <a href="/login" className="px-4 py-2 bg-primary text-primary-foreground rounded-full text-sm font-medium hover-elevate">Log in</a>
+        <div className="flex items-center gap-3">
+          <Link href="/lola" className="px-4 py-2 text-primary text-sm font-medium hover:underline">
+            Lola Natural Skincare
+          </Link>
+          <a href="/login" className="px-4 py-2 bg-primary text-primary-foreground rounded-full text-sm font-medium hover-elevate">Log in</a>
+        </div>
       </header>
       
       <main className="flex-1 flex flex-col items-center justify-center p-6 text-center">
@@ -27,6 +32,10 @@ export default function Landing() {
         <a href="/login" className="w-full max-w-sm px-8 py-4 bg-primary text-primary-foreground rounded-full text-lg font-medium hover-elevate shadow-lg text-center block">
           Start Your Journey
         </a>
+
+        <Link href="/lola" className="mt-4 text-sm text-muted-foreground hover:text-primary transition-colors">
+          Learn about Lola Natural Skincare →
+        </Link>
       </main>
     </div>
   );
