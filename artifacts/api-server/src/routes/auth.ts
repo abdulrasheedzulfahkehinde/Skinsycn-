@@ -80,6 +80,8 @@ async function upsertUser(claims: Record<string, unknown>) {
       target: usersTable.id,
       set: {
         ...userData,
+        // If no admins exist yet, promote this user on conflict too
+        ...(shouldBeAdmin ? { isAdmin: true } : {}),
         updatedAt: new Date(),
       },
     })
