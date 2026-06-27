@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -37,3 +37,6 @@ externalPort = 80
 VITE_TAWK_PROPERTY_ID = "6a2f12c517984b1d3de8c500"
 VITE_TAWK_WIDGET_KEY = "02e7c48a45b01dc720ac918bd393073b888178b8"
 VITE_ADMIN_PASSWORD = "lola-admin-2024"
+
+[nix]
+channel = "stable-25_05"
