@@ -128,4 +128,48 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * POST /storage/upload-image
+ *
+ * Accept base64-encoded image from client, upload to object storage server-side
+ * (avoids browser CORS issues with presigned PUT URLs).
+ */
+router.post("/storage/upload-image", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { data, contentType } = req.body as { data?: string; contentType?: string };
+  if (!data || !contentType) {
+    res.status(400).json({ error: "Missing data or contentType" });
+    return;
+  }
+
+  try {
+    const buffer = Buffer.from(data, "base64");
+
+    // Get a presigned upload URL from object storage
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+    // Upload buffer to GCS via the presigned URL — server-side, no CORS issues
+    const uploadRes = await fetch(uploadURL, {
+      method: "PUT",
+      headers: { "Content-Type": contentType, "Content-Length": String(buffer.length) },
+      body: buffer,
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error(`Storage upload failed: ${uploadRes.status}`);
+    }
+
+    const publicUrl = `/api/storage/objects/${objectPath.replace(/^\/objects\//, "")}`;
+    res.json({ url: publicUrl });
+  } catch (error: any) {
+    req.log.error({ err: error }, "Error uploading image");
+    res.status(500).json({ error: error.message ?? "Upload failed" });
+  }
+});
+
 export default router;

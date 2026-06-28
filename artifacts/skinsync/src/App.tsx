@@ -23,6 +23,7 @@ import LolaPage from "@/pages/lola";
 import ChatPage from "@/pages/chat";
 import AdminDashboard from "@/pages/admin/dashboard";
 import AdminProducts from "@/pages/admin/products";
+import AdminChallenges from "@/pages/admin/challenges";
 import AdminOrders from "@/pages/admin/orders";
 import AdminUsers from "@/pages/admin/users";
 import AdminBrand from "@/pages/admin/brand";
@@ -84,11 +85,12 @@ const CheckoutPage    = () => <MemberPage Page={Checkout} />;
 const StoreLocationsPage = () => <MemberPage Page={StoreLocations} />;
 const ChatPageWrapper    = () => <MemberPage Page={ChatPage} />;
 
-const AdminDashboardPage = () => <AdminPage Page={AdminDashboard} />;
-const AdminProductsPage  = () => <AdminPage Page={AdminProducts} />;
-const AdminOrdersPage    = () => <AdminPage Page={AdminOrders} />;
-const AdminUsersPage     = () => <AdminPage Page={AdminUsers} />;
-const AdminBrandPage     = () => <AdminPage Page={AdminBrand} />;
+const AdminDashboardPage   = () => <AdminPage Page={AdminDashboard} />;
+const AdminProductsPage    = () => <AdminPage Page={AdminProducts} />;
+const AdminChallengesPage  = () => <AdminPage Page={AdminChallenges} />;
+const AdminOrdersPage      = () => <AdminPage Page={AdminOrders} />;
+const AdminUsersPage       = () => <AdminPage Page={AdminUsers} />;
+const AdminBrandPage       = () => <AdminPage Page={AdminBrand} />;
 
 function Router() {
   return (
@@ -112,11 +114,12 @@ function Router() {
       <Route path="/chat"           component={ChatPageWrapper} />
 
       {/* Admin — password gated */}
-      <Route path="/admin"          component={AdminDashboardPage} />
-      <Route path="/admin/products" component={AdminProductsPage} />
-      <Route path="/admin/orders"   component={AdminOrdersPage} />
-      <Route path="/admin/users"    component={AdminUsersPage} />
-      <Route path="/admin/brand"    component={AdminBrandPage} />
+      <Route path="/admin"             component={AdminDashboardPage} />
+      <Route path="/admin/products"    component={AdminProductsPage} />
+      <Route path="/admin/challenges"  component={AdminChallengesPage} />
+      <Route path="/admin/orders"      component={AdminOrdersPage} />
+      <Route path="/admin/users"       component={AdminUsersPage} />
+      <Route path="/admin/brand"       component={AdminBrandPage} />
 
       <Route component={NotFound} />
     </Switch>

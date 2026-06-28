@@ -233,6 +233,19 @@ router.post("/admin/challenges", async (req: Request, res: Response) => {
   res.status(201).json({ ...challenge, createdAt: toIso(challenge.createdAt) });
 });
 
+router.delete("/admin/challenges/:challengeId", async (req: Request, res: Response) => {
+  if (!requireAdmin(req, res)) return;
+
+  const challengeId = parseInt(String(req.params.challengeId));
+  if (isNaN(challengeId)) {
+    res.status(400).json({ error: "Invalid challenge ID" });
+    return;
+  }
+
+  await db.delete(challengesTable).where(eq(challengesTable.id, challengeId));
+  res.json({ success: true });
+});
+
 router.post("/admin/promote", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });

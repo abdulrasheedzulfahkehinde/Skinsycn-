@@ -42,6 +42,7 @@ export function AppLayout({ children, admin }: { children: React.ReactNode, admi
   const adminNavItems = [
     { icon: Home, label: "Dashboard", href: "/admin" },
     { icon: ShoppingBag, label: "Products", href: "/admin/products" },
+    { icon: Target, label: "Challenges", href: "/admin/challenges" },
     { icon: Package, label: "Orders", href: "/admin/orders" },
     { icon: Users, label: "Users", href: "/admin/users" },
     { icon: Leaf, label: "Lola Brand", href: "/admin/brand" },

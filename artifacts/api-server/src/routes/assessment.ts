@@ -112,13 +112,17 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
     return;
   }
 
-  const parsed = CreatePhotoAssessmentBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid request body" });
+  // Accept either base64Data (direct upload) or photoUrl (legacy)
+  const { base64Data, contentType, photoUrl } = req.body as {
+    base64Data?: string;
+    contentType?: string;
+    photoUrl?: string;
+  };
+
+  if (!base64Data && !photoUrl) {
+    res.status(400).json({ error: "Either base64Data or photoUrl is required" });
     return;
   }
-
-  const { photoUrl } = parsed.data;
 
   let aiResponse: string | null = null;
 
@@ -126,30 +130,32 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
     try {
       const openai = getOpenAI();
 
-      // Fetch the image and convert to base64 so OpenAI can access it
-      // (photoUrl may be a relative path that OpenAI can't reach)
       let imageContent: OpenAI.Chat.ChatCompletionContentPartImage;
-      try {
-        const baseUrl = `http://127.0.0.1:${process.env.PORT || 8080}`;
-        const fullUrl = photoUrl.startsWith("http") ? photoUrl : `${baseUrl}${photoUrl}`;
-        const imgResponse = await fetch(fullUrl);
-        if (imgResponse.ok) {
-          const buffer = await imgResponse.arrayBuffer();
-          const contentType = imgResponse.headers.get("content-type") || "image/jpeg";
-          const base64 = Buffer.from(buffer).toString("base64");
-          imageContent = {
-            type: "image_url",
-            image_url: { url: `data:${contentType};base64,${base64}`, detail: "low" },
-          };
-        } else {
-          throw new Error(`Failed to fetch image: ${imgResponse.status}`);
-        }
-      } catch (fetchErr) {
-        req.log.warn({ err: fetchErr }, "Could not fetch photo for base64 encoding, using URL directly");
+
+      if (base64Data) {
+        // Client sent base64 directly — use it as a data URL
+        const mimeType = contentType || "image/jpeg";
         imageContent = {
           type: "image_url",
-          image_url: { url: photoUrl, detail: "low" },
+          image_url: { url: `data:${mimeType};base64,${base64Data}`, detail: "low" },
         };
+      } else {
+        // Legacy: fetch from URL and convert to base64
+        try {
+          const baseUrl = `http://127.0.0.1:${process.env.PORT || 8080}`;
+          const fullUrl = (photoUrl!).startsWith("http") ? photoUrl! : `${baseUrl}${photoUrl}`;
+          const imgResponse = await fetch(fullUrl);
+          if (imgResponse.ok) {
+            const buffer = await imgResponse.arrayBuffer();
+            const ct = imgResponse.headers.get("content-type") || "image/jpeg";
+            const b64 = Buffer.from(buffer).toString("base64");
+            imageContent = { type: "image_url", image_url: { url: `data:${ct};base64,${b64}`, detail: "low" } };
+          } else {
+            throw new Error(`Failed to fetch image: ${imgResponse.status}`);
+          }
+        } catch {
+          imageContent = { type: "image_url", image_url: { url: photoUrl!, detail: "low" } };
+        }
       }
 
       const completion = await openai.chat.completions.create({
@@ -160,10 +166,7 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
             role: "user",
             content: [
               imageContent,
-              {
-                type: "text",
-                text: "Please analyze this skin photo and provide a detailed skin assessment with product recommendations.",
-              },
+              { type: "text", text: "Please analyze this skin photo and provide a detailed skin assessment with product recommendations." },
             ],
           },
         ],
@@ -180,8 +183,8 @@ router.post("/assessment/photo", async (req: Request, res: Response) => {
     .values({
       userId: req.user.id,
       type: "photo",
-      photoUrl,
-      aiResponse: aiResponse ?? "Photo received. Our skincare expert will review and provide recommendations shortly.",
+      photoUrl: photoUrl ?? "base64-upload",
+      aiResponse: aiResponse ?? "Photo received. Our skincare expert will review your skin and provide recommendations shortly.",
     })
     .returning();
 

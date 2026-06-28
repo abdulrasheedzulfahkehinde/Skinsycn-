@@ -1,34 +1,43 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
 import {
   useSendChatbotMessage,
   useGetChatHistory,
   getGetChatHistoryQueryKey,
-  useRequestUploadUrl,
-  useCreatePhotoAssessment,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Send, Camera, MessageCircle, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type Path = "chat" | "photo" | null;
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function Onboarding() {
   const [, setLocation] = useLocation();
   const [path, setPath] = useState<Path>(null);
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: chatHistory } = useGetChatHistory({
     query: { queryKey: getGetChatHistoryQueryKey() },
   });
 
   const sendMessage = useSendChatbotMessage();
-  const requestUpload = useRequestUploadUrl();
-  const createPhotoAssessment = useCreatePhotoAssessment();
 
   const handleSend = async () => {
     if (!message.trim() || isSending) return;
@@ -50,20 +59,34 @@ export default function Onboarding() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const urlData = await requestUpload.mutateAsync({
-      data: { filename: file.name, contentType: file.type },
-    });
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Please select an image file", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Image must be under 10 MB", variant: "destructive" });
+      return;
+    }
 
-    await fetch(urlData.uploadUrl, {
-      method: "PUT",
-      body: file,
-      headers: { "Content-Type": file.type },
-    });
+    setIsAnalyzing(true);
+    try {
+      // Convert image to base64 client-side and send directly — no object storage needed
+      const base64 = await fileToBase64(file);
 
-    createPhotoAssessment.mutate(
-      { data: { photoUrl: urlData.publicUrl } },
-      { onSuccess: () => setLocation("/dashboard") },
-    );
+      const res = await fetch(`${BASE}/api/assessment/photo`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base64Data: base64, contentType: file.type }),
+      });
+
+      if (!res.ok) throw new Error("Analysis failed. Please try again.");
+      setLocation("/dashboard");
+    } catch (err: any) {
+      toast({ title: err.message || "Upload failed", variant: "destructive" });
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   if (!path) {
@@ -78,7 +101,6 @@ export default function Onboarding() {
           </div>
           <div className="grid gap-4">
             <button
-              data-testid="button-chat-assessment"
               onClick={() => setPath("chat")}
               className="flex items-center gap-4 p-5 bg-card border border-border rounded-2xl hover:border-primary hover:shadow-md transition-all text-left"
             >
@@ -92,7 +114,6 @@ export default function Onboarding() {
               <ArrowRight className="w-5 h-5 text-muted-foreground ml-auto" />
             </button>
             <button
-              data-testid="button-photo-assessment"
               onClick={() => setPath("photo")}
               className="flex items-center gap-4 p-5 bg-card border border-border rounded-2xl hover:border-primary hover:shadow-md transition-all text-left"
             >
@@ -116,21 +137,19 @@ export default function Onboarding() {
       <div className="min-h-[80vh] flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center space-y-6">
           <h1 className="text-3xl font-serif">Upload Your Selfie</h1>
-          <p className="text-muted-foreground">Take a clear, well-lit photo of your face for the best analysis.</p>
-          {createPhotoAssessment.isPending || requestUpload.isPending ? (
+          <p className="text-muted-foreground">Take a clear, well-lit photo of your face for the best analysis. Any size works!</p>
+          {isAnalyzing ? (
             <div className="flex flex-col items-center gap-4 py-12">
               <Loader2 className="w-10 h-10 animate-spin text-primary" />
-              <p className="text-muted-foreground">Analyzing your skin...</p>
+              <p className="text-muted-foreground">Analyzing your skin with AI…</p>
+              <p className="text-xs text-muted-foreground">This may take a few seconds</p>
             </div>
           ) : (
-            <label
-              data-testid="input-photo-upload"
-              className="block w-full aspect-square rounded-2xl border-2 border-dashed border-primary/30 hover:border-primary cursor-pointer flex items-center justify-center bg-secondary/50"
-            >
+            <label className="block w-full aspect-square rounded-2xl border-2 border-dashed border-primary/30 hover:border-primary cursor-pointer flex items-center justify-center bg-secondary/50">
               <div className="text-center p-8">
                 <Camera className="w-12 h-12 text-primary/50 mx-auto mb-3" />
                 <p className="font-medium">Click to upload photo</p>
-                <p className="text-sm text-muted-foreground mt-1">JPG, PNG, WEBP</p>
+                <p className="text-sm text-muted-foreground mt-1">JPG, PNG, WEBP — up to 10 MB</p>
               </div>
               <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
             </label>
@@ -157,18 +176,8 @@ export default function Onboarding() {
           </div>
         )}
         {chatHistory?.map((msg, idx) => (
-          <div
-            key={idx}
-            data-testid={`message-${msg.role}-${idx}`}
-            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-          >
-            <div
-              className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                msg.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card border border-border"
-              }`}
-            >
+          <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+            <div className={`max-w-[80%] rounded-2xl px-4 py-3 ${msg.role === "user" ? "bg-primary text-primary-foreground" : "bg-card border border-border"}`}>
               <p className="text-sm">{msg.content}</p>
             </div>
           </div>
@@ -185,7 +194,6 @@ export default function Onboarding() {
       <div className="p-4 border-t border-border">
         <div className="flex gap-2">
           <Textarea
-            data-testid="input-chat-message"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Describe your skin concerns..."
@@ -193,19 +201,12 @@ export default function Onboarding() {
             rows={2}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
           />
-          <Button
-            data-testid="button-send-message"
-            onClick={handleSend}
-            disabled={!message.trim() || isSending}
-            size="icon"
-            className="self-end h-10 w-10"
-          >
+          <Button onClick={handleSend} disabled={!message.trim() || isSending} size="icon" className="self-end h-10 w-10">
             <Send className="w-4 h-4" />
           </Button>
         </div>
         {(chatHistory?.length ?? 0) >= 4 && (
           <button
-            data-testid="button-continue-to-dashboard"
             onClick={() => setLocation("/dashboard")}
             className="mt-3 w-full py-2.5 bg-primary text-primary-foreground rounded-xl font-medium text-sm"
           >

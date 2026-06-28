@@ -11,6 +11,20 @@ interface ImageUploadFieldProps {
   onChange: (url: string) => void;
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      // Strip the data URL prefix, keep only base64 data
+      const base64 = result.split(",")[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -21,30 +35,29 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
       toast({ title: "Please select an image file", variant: "destructive" });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Image must be under 5 MB", variant: "destructive" });
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Image must be under 10 MB", variant: "destructive" });
       return;
     }
 
     setUploading(true);
     try {
-      const metaRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+      const base64 = await fileToBase64(file);
+
+      const res = await fetch(`${BASE}/api/storage/upload-image`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ filename: file.name, contentType: file.type }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: base64, contentType: file.type }),
       });
-      if (!metaRes.ok) throw new Error("Failed to get upload URL");
-      const { uploadUrl, publicUrl } = await metaRes.json();
 
-      const uploadRes = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!uploadRes.ok) throw new Error("Upload failed");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as any).error || "Upload failed");
+      }
 
-      onChange(`${BASE}${publicUrl}`);
+      const { url } = await res.json();
+      onChange(url);
       toast({ title: "Image uploaded!" });
     } catch (err: any) {
       toast({ title: err.message ?? "Upload failed", variant: "destructive" });
@@ -90,8 +103,8 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
           ) : (
             <>
               <ImageIcon className="w-8 h-8 text-muted-foreground" />
-              <p className="text-sm font-medium text-foreground">Drop image here or click to browse</p>
-              <p className="text-xs text-muted-foreground">PNG, JPG, WebP — max 5 MB</p>
+              <p className="text-sm font-medium">Drop image here or click to browse</p>
+              <p className="text-xs text-muted-foreground">PNG, JPG, WebP — max 10 MB</p>
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, challengesTable, challengeDaysTable, productsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import OpenAI from "openai";
 import {
   ListChallengesResponse,
   GetChallengeResponse,
@@ -12,6 +13,49 @@ const router: IRouter = Router();
 function toIso(d: Date | string | null | undefined): string {
   if (!d) return new Date().toISOString();
   return d instanceof Date ? d.toISOString() : d;
+}
+
+function getOpenAI(): OpenAI {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
+
+// Generate a single challenge day's content using AI
+async function generateDayContent(
+  challenge: { name: string; description: string; targetConditions: unknown },
+  dayNumber: number,
+  totalDays: number,
+): Promise<{ title: string; morningRoutine: string; eveningRoutine: string; tips: string }> {
+  const conditions = Array.isArray(challenge.targetConditions)
+    ? (challenge.targetConditions as string[]).join(", ")
+    : "general skincare";
+
+  const prompt = `You are a professional skincare routine designer for "Lola Natural Skincare".
+Create Day ${dayNumber} of ${totalDays} content for the "${challenge.name}" challenge targeting: ${conditions}.
+
+Respond with valid JSON only (no markdown):
+{
+  "title": "short inspiring day title (e.g. Day ${dayNumber}: Cleanse & Restore)",
+  "morningRoutine": "step-by-step morning routine, 3-4 steps, concise",
+  "eveningRoutine": "step-by-step evening routine, 3-4 steps, concise",
+  "tips": "one practical tip for today specific to the skin conditions"
+}`;
+
+  const openai = getOpenAI();
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 400,
+    response_format: { type: "json_object" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "{}";
+  const parsed = JSON.parse(raw);
+  return {
+    title: parsed.title ?? `Day ${dayNumber}`,
+    morningRoutine: parsed.morningRoutine ?? "Cleanse gently, apply toner, moisturize.",
+    eveningRoutine: parsed.eveningRoutine ?? "Double cleanse, apply serum, moisturize.",
+    tips: parsed.tips ?? "Stay consistent with your routine for best results.",
+  };
 }
 
 router.get("/challenges", async (_req: Request, res: Response) => {
@@ -67,7 +111,7 @@ router.get(
       return;
     }
 
-    const [day] = await db
+    let [day] = await db
       .select()
       .from(challengeDaysTable)
       .where(
@@ -76,6 +120,37 @@ router.get(
           eq(challengeDaysTable.dayNumber, dayNumber),
         ),
       );
+
+    // Auto-generate day content with AI if not yet in DB
+    if (!day && process.env.OPENAI_API_KEY) {
+      const [challenge] = await db
+        .select()
+        .from(challengesTable)
+        .where(eq(challengesTable.id, challengeId));
+
+      if (!challenge) {
+        res.status(404).json({ error: "Challenge not found" });
+        return;
+      }
+
+      try {
+        const generated = await generateDayContent(challenge, dayNumber, challenge.durationDays);
+        [day] = await db
+          .insert(challengeDaysTable)
+          .values({
+            challengeId,
+            dayNumber,
+            title: generated.title,
+            morningRoutine: generated.morningRoutine,
+            eveningRoutine: generated.eveningRoutine,
+            tips: generated.tips,
+            recommendedProductIds: [],
+          })
+          .returning();
+      } catch (err) {
+        req.log.warn({ err }, "Failed to AI-generate challenge day content");
+      }
+    }
 
     if (!day) {
       res.status(404).json({ error: "Challenge day not found" });
