@@ -227,9 +227,12 @@ router.post("/chatbot/message", async (req: Request, res: Response) => {
     .orderBy(chatMessagesTable.createdAt)
     .limit(20);
 
-  let reply = "Thank you for sharing that. I am processing your skin concern and will provide recommendations shortly.";
+  let reply = "";
 
-  if (process.env.OPENAI_API_KEY) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  req.log.info({ hasKey: !!apiKey }, "[chatbot] OPENAI_API_KEY present");
+
+  if (apiKey) {
     try {
       const openai = getOpenAI();
       const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
@@ -241,16 +244,27 @@ router.post("/chatbot/message", async (req: Request, res: Response) => {
         { role: "user", content: message },
       ];
 
+      req.log.info({ model: "gpt-4o-mini", msgCount: messages.length }, "[chatbot] Calling OpenAI");
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
         messages,
         max_tokens: 400,
       });
 
-      reply = completion.choices[0]?.message?.content ?? reply;
+      reply = completion.choices[0]?.message?.content ?? "";
+      req.log.info({ replyLen: reply.length }, "[chatbot] OpenAI responded OK");
     } catch (err: any) {
-      req.log.error({ err, status: err?.status, message: err?.message }, "OpenAI chatbot error — check OPENAI_API_KEY");
+      req.log.error(
+        { status: err?.status, code: err?.code, type: err?.type, message: err?.message },
+        "[chatbot] OpenAI call FAILED",
+      );
     }
+  } else {
+    req.log.warn("[chatbot] OPENAI_API_KEY is not set — skipping AI call");
+  }
+
+  if (!reply) {
+    reply = "I'm having trouble connecting right now. Please try again in a moment.";
   }
 
   await db.insert(chatMessagesTable).values({
