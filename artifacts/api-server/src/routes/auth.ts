@@ -64,14 +64,8 @@ async function upsertUser(claims: Record<string, unknown>) {
       | null,
   };
 
-  // Check if any admin exists — if not, make this the first admin automatically
-  const existingAdmins = await db
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(eq(usersTable.isAdmin, true))
-    .limit(1);
-
-  const shouldBeAdmin = existingAdmins.length === 0;
+  const ADMIN_EMAIL = "zulfaholamide@gmail.com";
+  const shouldBeAdmin = userData.email === ADMIN_EMAIL;
 
   const [user] = await db
     .insert(usersTable)
@@ -84,8 +78,8 @@ async function upsertUser(claims: Record<string, unknown>) {
       target: usersTable.id,
       set: {
         ...userData,
-        // If no admins exist yet, promote this user and mark as paid
-        ...(shouldBeAdmin ? { isAdmin: true, paymentStatus: "paid", paidAt: new Date() } : {}),
+        isAdmin: shouldBeAdmin,
+        ...(shouldBeAdmin ? { paymentStatus: "paid", paidAt: new Date() } : {}),
         updatedAt: new Date(),
       },
     })

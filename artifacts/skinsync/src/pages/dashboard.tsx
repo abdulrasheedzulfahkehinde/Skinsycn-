@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { 
   useGetDashboardSummary, 
@@ -11,6 +11,13 @@ import { useQueryClient } from "@tanstack/react-query";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    fetch("/api/users/me", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d: { isAdmin?: boolean } | null) => { if (d?.isAdmin) setIsAdmin(true); })
+      .catch(() => {});
+  }, []);
   const queryClient = useQueryClient();
   
   const { data: summary, isLoading } = useGetDashboardSummary({
@@ -55,12 +62,14 @@ export default function Dashboard() {
           <h1 className="text-3xl font-serif">{user?.firstName || 'Beautiful'}</h1>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/admin">
-            <button className="flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium hover:bg-primary/20 transition-colors">
-              <Settings className="w-3.5 h-3.5" />
-              Admin
-            </button>
-          </Link>
+          {isAdmin && (
+            <Link href="/admin">
+              <button className="flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium hover:bg-primary/20 transition-colors">
+                <Settings className="w-3.5 h-3.5" />
+                Admin
+              </button>
+            </Link>
+          )}
           <div className="flex items-center gap-2 bg-accent text-primary px-3 py-1.5 rounded-full">
             <Flame className="w-4 h-4" />
             <span className="font-bold">{summary?.streakDays || 0}</span>
