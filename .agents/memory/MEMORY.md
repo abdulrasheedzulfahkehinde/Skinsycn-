@@ -1,0 +1,1 @@
+- [SkinSync Setup](skinsync-setup.md) — key DB/auth quirks and fixes applied when migrating to a new Replit account

@@ -1,11 +1,23 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
+import fs from "fs";
+import path from "path";
+import { randomUUID } from "crypto";
 import {
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { ObjectPermission } from "../lib/objectAcl";
+
+const uploadsDir = path.resolve(process.cwd(), "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+function isObjectStorageConfigured(): boolean {
+  return !!(process.env.PUBLIC_OBJECT_SEARCH_PATHS || process.env.PRIVATE_OBJECT_DIR);
+}
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -131,8 +143,8 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
 /**
  * POST /storage/upload-image
  *
- * Accept base64-encoded image from client, upload to object storage server-side
- * (avoids browser CORS issues with presigned PUT URLs).
+ * Accept base64-encoded image from client. Uses local disk storage as primary
+ * when object storage env vars are not configured, otherwise uses object storage.
  */
 router.post("/storage/upload-image", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
@@ -149,11 +161,21 @@ router.post("/storage/upload-image", async (req: Request, res: Response) => {
   try {
     const buffer = Buffer.from(data, "base64");
 
-    // Get a presigned upload URL from object storage
+    if (!isObjectStorageConfigured()) {
+      // Local disk fallback — store in uploads/ directory served as /uploads/*
+      const ext = contentType.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg";
+      const filename = `${randomUUID()}.${ext}`;
+      const filePath = path.join(uploadsDir, filename);
+      fs.writeFileSync(filePath, buffer);
+      const publicUrl = `/api/uploads/${filename}`;
+      res.json({ url: publicUrl });
+      return;
+    }
+
+    // Object storage path
     const uploadURL = await objectStorageService.getObjectEntityUploadURL();
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
 
-    // Upload buffer to GCS via the presigned URL — server-side, no CORS issues
     const uploadRes = await fetch(uploadURL, {
       method: "PUT",
       headers: { "Content-Type": contentType, "Content-Length": String(buffer.length) },

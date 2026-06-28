@@ -107,8 +107,7 @@ router.post(
       return;
     }
 
-    const dayNumber = parseInt(String(req.params.dayNumber ?? "1"));
-    const { morningDone, eveningDone } = parsed.data;
+    const { dayNumber, morningDone, eveningDone } = parsed.data;
 
     const [userChallenge] = await db
       .select()
